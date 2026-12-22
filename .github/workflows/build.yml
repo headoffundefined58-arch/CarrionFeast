@@ -111,12 +111,18 @@ jobs:
           path: ${{ env.DIST }}
           if-no-files-found: error
 
+      - name: Zip artifact
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "dist/AE/*" -DestinationPath "CarrionFeast-AE.zip" -Force
+
       - name: Publish to release
         if: github.event_name != 'pull_request'
-        shell: bash
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: carrionfeast-latest
+          name: CarrionFeast SKSE plugin (latest)
+          files: CarrionFeast-AE.zip
+          generate_release_notes: true
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          cd "$DIST" && zip -r "${{ github.workspace }}/CarrionFeast-AE.zip" . && cd "${{ github.workspace }}"
-          gh release upload carrionfeast-latest CarrionFeast-AE.zip --clobber -R "$GITHUB_REPOSITORY" 2>/dev/null || \
-          gh release create carrionfeast-latest CarrionFeast-AE.zip --title "CarrionFeast SKSE plugin (latest)" --generate-notes -R "$GITHUB_REPOSITORY"
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
