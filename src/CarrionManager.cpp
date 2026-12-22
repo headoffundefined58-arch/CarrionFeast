@@ -181,7 +181,7 @@ namespace
 		}
 
 		RE::TESForm* form = nullptr;
-		const auto*  dh = RE::TESDataHandler::GetSingleton();
+		auto*  dh = RE::TESDataHandler::GetSingleton();
 
 		// goreFormSource 形如 "MaximumCarnage.esp"，此时 ini 里填的是插件本地
 		// FormID（高字节 0x00），通过 DataHandler 按插件名换算运行时 FormID。
@@ -244,7 +244,7 @@ namespace
 	/// PlaceObjectAtMe 使用 anchor 的位置、角度与单元格；偏移只有几十厘米，
 	/// 因此不会跨出当前单元格，随后用 SetPosition 精确定位即可。
 	[[nodiscard]] bool PlaceRemains(
-		RE::TESObjectRefr*     a_anchor,
+		RE::TESObjectREFR*     a_anchor,
 		RE::TESBoundObject*    a_base,
 		RemainsKind            a_kind,
 		float                  a_x,
@@ -289,7 +289,7 @@ namespace
 		}
 	}
 
-	[[nodiscard]] RE::TESObjectRefr* FindAnchor(const KillInfo* a_info = nullptr) noexcept
+	[[nodiscard]] RE::TESObjectREFR* FindAnchor(const KillInfo* a_info = nullptr) noexcept
 	{
 		if (a_info) {
 			auto victimPtr = a_info->victim.get();
@@ -302,7 +302,7 @@ namespace
 			}
 		}
 		auto* player = RE::PlayerCharacter::GetSingleton();
-		return player ? static_cast<RE::TESObjectRefr*>(player) : nullptr;
+		return player ? static_cast<RE::TESObjectREFR*>(player) : nullptr;
 	}
 
 	/// 一次击杀的所有残骸生成。按 Settings 的开关与概率分支，绝不生成默认物件。
