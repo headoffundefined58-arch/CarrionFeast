@@ -1,0 +1,121 @@
+# CarrionFeast SKSE plugin - cloud build.
+# Local toolchain probe: no cmake / MSVC / SDK on this machine, so the
+# authoritative build runs on windows-latest. CommonLibSSE-NG is PINNED at
+# v3.6.0 - changing it changes REL::ID and can break older Address Libraries.
+
+name: build CarrionFeast
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  PROJECT_TARGET: CarrionFeast
+  DIST: dist/AE
+  BUILD: build_ae
+  CLIB_REF: v3.6.0
+  VCPKG_TRIPLET: x64-windows-static-md
+  VCPKG_ROOT: C:/vcpkg
+  PYTHONIOENCODING: utf-8
+
+jobs:
+  build_ae:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+
+      - name: Checkout pinned CommonLibSSE-NG
+        uses: actions/checkout@v4
+        with:
+          repository: CharmedBaryon/CommonLibSSE-NG
+          ref: ${{ env.CLIB_REF }}
+          path: external/CommonLibSSE-NG
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Verify CommonLibSSE-NG pin
+        shell: bash
+        run: |
+          CLIB_DIR=external/CommonLibSSE-NG
+          cm=$(cat "$CLIB_DIR/CMakeLists.txt")
+          body=$(printf '%s' "$cm" | tr '\n' ' ' | sed -n 's/.*project[[:space:]]*(\([^)]*\)).*/\1/p')
+          ver=$(printf '%s' "$body" | sed -n 's/.*VERSION[[:space:]]*\([0-9][0-9.]*\).*/\1/p')
+          if [ -z "$ver" ]; then
+            echo "::error::Cannot read VERSION from $CLIB_DIR project() block"
+            exit 1
+          fi
+          sha=$(git -C "$CLIB_DIR" rev-parse HEAD)
+          expected="${CLIB_REF#v}"
+          if [ "$ver" != "$expected" ]; then
+            echo "::error::CLib VERSION '$ver' != pinned '$expected' ($CLIB_REF)"
+            exit 1
+          fi
+          echo "### CarrionFeast build inputs" >> $GITHUB_STEP_SUMMARY
+          echo "- CommonLibSSE-NG $ver ($sha), pin $CLIB_REF" >> $GITHUB_STEP_SUMMARY
+          echo "CLIB_VERSION=$ver" >> $GITHUB_ENV
+
+      - name: Remove conflicting proxy env vars
+        shell: pwsh
+        run: |
+          foreach ($n in 'HTTP_PROXY','http_proxy','HTTPS_PROXY','https_proxy','ALL_PROXY','all_proxy') {
+            if (Test-Path "env:$n") { Remove-Item "env:$n" }
+          }
+
+      - name: Install static dependencies
+        shell: bash
+        run: |
+          "${{ env.VCPKG_ROOT }}/vcpkg.exe" install \
+            spdlog:${{ env.VCPKG_TRIPLET }} --triplet ${{ env.VCPKG_TRIPLET }}
+
+      - name: Configure AE
+        run: >
+          cmake -B ${{ env.BUILD }} -S . -A x64
+          -DCMAKE_TOOLCHAIN_FILE="${{ env.VCPKG_ROOT }}/scripts/buildsystems/vcpkg.cmake"
+          -DVCPKG_TARGET_TRIPLET=${{ env.VCPKG_TRIPLET }}
+          -DENABLE_SKYRIM_SE=OFF -DENABLE_SKYRIM_AE=ON -DENABLE_SKYRIM_VR=OFF
+          -DBUILD_TESTS=OFF -DSKSE_SUPPORT_XBYAK=OFF
+
+      - name: Build AE
+        run: cmake --build ${{ env.BUILD }} --config Release --parallel
+
+      - name: Collect AE artifact
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path "$env:DIST/SKSE/Plugins" | Out-Null
+          $dll = Get-ChildItem -Recurse -Filter "$env:PROJECT_TARGET.dll" -Path $env:BUILD | Select-Object -First 1
+          if (-not $dll) { Write-Error "missing $env:PROJECT_TARGET.dll"; Get-ChildItem -Recurse -Include *.dll -Path $env:BUILD | Select-Object FullName; exit 1 }
+          Copy-Item $dll.FullName "$env:DIST/SKSE/Plugins/"
+          $pdb = Get-ChildItem -Recurse -Filter "$env:PROJECT_TARGET.pdb" -Path $env:BUILD | Select-Object -First 1
+          if ($pdb) { Copy-Item $pdb.FullName "$env:DIST/SKSE/Plugins/" }
+          if (Test-Path "config/$env:PROJECT_TARGET.ini") {
+            Copy-Item "config/$env:PROJECT_TARGET.ini" "$env:DIST/SKSE/Plugins/"
+          }
+
+      - name: Verify AE DLL
+        shell: bash
+        run: |
+          python scripts/check_plugin_dll.py "$DIST/SKSE/Plugins/$PROJECT_TARGET.dll"
+          python scripts/list_dependencies.py "$DIST/SKSE/Plugins/$PROJECT_TARGET.dll" --deploy-dir "$DIST/SKSE/Plugins"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CarrionFeast-AE
+          path: ${{ env.DIST }}
+          if-no-files-found: error
+
+      - name: Publish to release
+        if: github.event_name != 'pull_request'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          cd "$DIST" && zip -r "${{ github.workspace }}/CarrionFeast-AE.zip" . && cd "${{ github.workspace }}"
+          gh release upload carrionfeast-latest CarrionFeast-AE.zip --clobber -R "$GITHUB_REPOSITORY" 2>/dev/null || \
+          gh release create carrionfeast-latest CarrionFeast-AE.zip --title "CarrionFeast SKSE plugin (latest)" --generate-notes -R "$GITHUB_REPOSITORY"
