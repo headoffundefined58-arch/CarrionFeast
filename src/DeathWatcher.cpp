@@ -63,11 +63,10 @@ namespace
 		if (!a_actor) {
 			return nullptr;
 		}
-		// GetActorBase()->GetRace() 是本机已验证工程（AnatomicalCombat）的
-		// 写法；Actor::GetRace() 作为兜底。
-		auto* base = a_actor->GetActorBase();
-		const auto* race = base ? base->GetRace() : nullptr;
-		return race ? race : a_actor->GetRace();
+		// Actor::GetRace() const 在 NG v3.6.0 是 const 方法，直接可用。
+		// 不要走 GetActorBase()->GetRace()：const Actor 拿到的是 const TESNPC*，
+		// 而 TESNPC::GetRace() 非 const，编译期 C2662。
+		return a_actor->GetRace();
 	}
 
 	// TESDeathEvent 的 actorDying/actorKiller 类型是 NiPointer<TESObjectREFR>
