@@ -222,7 +222,7 @@ namespace CF
 			}
 
 			// dt 用于把"速度 cm/s"换算成每帧步长；夹住上限防止卡顿后一帧瞬移。
-			const float dt = static_cast<float>(std::clamp(a_now - g_lastTick, 0.0, kMaxStepSeconds));
+			const float dt = static_cast<float>(std::clamp(a_now - g_lastTick, 0.0, static_cast<double>(kMaxStepSeconds)));
 			g_lastTick = a_now;
 
 			auto& store = RemainsStore::Get();
@@ -297,7 +297,7 @@ namespace CF
 									break;
 								}
 								r.state = FeedState::kConsumed;
-								r.eater = ActorHandle{};
+								r.eater = RE::ActorHandle{};
 								break;
 							}
 						});
@@ -377,7 +377,7 @@ namespace CF
 				}
 
 				const TargetKey key = MakeKey(*best);
-				const ActorHandle actorHandle = ActorHandle(actor);
+				const RE::ActorHandle actorHandle = RE::ActorHandle(actor);
 				store.WithLock([&](std::vector<Remains>& a_items) {
 					for (auto& r : a_items) {
 						if (!SameKey(MakeKey(r), key)) {
