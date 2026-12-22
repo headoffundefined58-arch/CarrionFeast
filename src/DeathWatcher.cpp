@@ -65,7 +65,7 @@ namespace
 		}
 		// GetActorBase()->GetRace() 是本机已验证工程（AnatomicalCombat）的
 		// 写法；Actor::GetRace() 作为兜底。
-		const auto* base = a_actor->GetActorBase();
+		auto* base = a_actor->GetActorBase();
 		const auto* race = base ? base->GetRace() : nullptr;
 		return race ? race : a_actor->GetRace();
 	}
