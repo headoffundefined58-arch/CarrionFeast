@@ -72,7 +72,8 @@ jobs:
         shell: bash
         run: |
           "${{ env.VCPKG_ROOT }}/vcpkg.exe" install \
-            spdlog:${{ env.VCPKG_TRIPLET }} --triplet ${{ env.VCPKG_TRIPLET }}
+            spdlog:${{ env.VCPKG_TRIPLET }} rapidcsv:${{ env.VCPKG_TRIPLET }} \
+            --triplet ${{ env.VCPKG_TRIPLET }}
 
       - name: Configure AE
         run: >
