@@ -89,21 +89,21 @@ jobs:
       - name: Collect AE artifact
         shell: pwsh
         run: |
-          New-Item -ItemType Directory -Force -Path "$env:DIST/SKSE/Plugins" | Out-Null
-          $dll = Get-ChildItem -Recurse -Filter "$env:PROJECT_TARGET.dll" -Path $env:BUILD | Select-Object -First 1
-          if (-not $dll) { Write-Error "missing $env:PROJECT_TARGET.dll"; Get-ChildItem -Recurse -Include *.dll -Path $env:BUILD | Select-Object FullName; exit 1 }
-          Copy-Item $dll.FullName "$env:DIST/SKSE/Plugins/"
-          $pdb = Get-ChildItem -Recurse -Filter "$env:PROJECT_TARGET.pdb" -Path $env:BUILD | Select-Object -First 1
-          if ($pdb) { Copy-Item $pdb.FullName "$env:DIST/SKSE/Plugins/" }
-          if (Test-Path "config/$env:PROJECT_TARGET.ini") {
-            Copy-Item "config/$env:PROJECT_TARGET.ini" "$env:DIST/SKSE/Plugins/"
+          New-Item -ItemType Directory -Force -Path "dist/AE/SKSE/Plugins" | Out-Null
+          $dll = Get-ChildItem -Recurse -Filter "CarrionFeast.dll" -Path "build_ae" | Select-Object -First 1
+          if (-not $dll) { Write-Error "missing CarrionFeast.dll"; Get-ChildItem -Recurse -Include *.dll -Path "build_ae" | Select-Object FullName; exit 1 }
+          Copy-Item $dll.FullName "dist/AE/SKSE/Plugins/"
+          $pdb = Get-ChildItem -Recurse -Filter "CarrionFeast.pdb" -Path "build_ae" | Select-Object -First 1
+          if ($pdb) { Copy-Item $pdb.FullName "dist/AE/SKSE/Plugins/" }
+          if (Test-Path "config/CarrionFeast.ini") {
+            Copy-Item "config/CarrionFeast.ini" "dist/AE/SKSE/Plugins/"
           }
 
       - name: Verify AE DLL
         shell: bash
         run: |
-          python scripts/check_plugin_dll.py "$DIST/SKSE/Plugins/$PROJECT_TARGET.dll"
-          python scripts/list_dependencies.py "$DIST/SKSE/Plugins/$PROJECT_TARGET.dll" --deploy-dir "$DIST/SKSE/Plugins"
+          python scripts/check_plugin_dll.py "dist/AE/SKSE/Plugins/CarrionFeast.dll"
+          python scripts/list_dependencies.py "dist/AE/SKSE/Plugins/CarrionFeast.dll" --deploy-dir "dist/AE/SKSE/Plugins"
 
       - uses: actions/upload-artifact@v4
         with:
